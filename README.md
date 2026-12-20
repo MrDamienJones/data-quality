@@ -157,6 +157,22 @@ list_checks()  # the 16 check ids you can include/exclude
 See the [music_edm docs](src/data_quality/music_edm/README.md) for the full field list,
 all 16 checks, the source maps, and the cross-source check.
 
+### Use your own standards
+
+The checks test against the standards in `standards/default.json`. These are
+the BPM range, the earliest year, the required fields, the Camelot table, the
+subtitle format and the filename characters. To use different values, load
+your own file and pass it to any runner:
+
+```python
+from data_quality.music_edm import load_standards, validate_frame
+
+standards = load_standards("my_standards.json")
+summary = validate_frame(df, source="mp3tag_csv", standards=standards)
+```
+
+See [Music EDM Standards Design](docs/architecture-standards.md).
+
 ## Development
 
 ```powershell
