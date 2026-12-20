@@ -52,7 +52,7 @@ it dependency-light and reusable across domains.
 Pin a tagged release (recommended):
 
 ```bash
-pip install "git+https://github.com/MrDamienJones/data-quality.git@v0.3.0"
+pip install "git+https://github.com/MrDamienJones/data-quality.git@v0.4.0"
 ```
 
 Track the default branch (less stable):
@@ -64,14 +64,14 @@ pip install "git+https://github.com/MrDamienJones/data-quality.git@main"
 In a consumer repo's `requirements.txt`:
 
 ```
-data-quality @ git+https://github.com/MrDamienJones/data-quality.git@v0.3.0
+data-quality @ git+https://github.com/MrDamienJones/data-quality.git@v0.4.0
 ```
 
 Or in a consumer `pyproject.toml`:
 
 ```toml
 dependencies = [
-    "data-quality @ git+https://github.com/MrDamienJones/data-quality.git@v0.3.0",
+    "data-quality @ git+https://github.com/MrDamienJones/data-quality.git@v0.4.0",
 ]
 ```
 
@@ -83,7 +83,7 @@ only hard dependency, and importing the package never pulls pandas. Install it
 only in repos that validate DataFrames:
 
 ```bash
-pip install "data-quality[pandas] @ git+https://github.com/MrDamienJones/data-quality.git@v0.3.0"
+pip install "data-quality[pandas] @ git+https://github.com/MrDamienJones/data-quality.git@v0.4.0"
 ```
 
 A repo that only validates one record at a time (dicts) needs nothing extra.
