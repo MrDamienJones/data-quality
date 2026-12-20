@@ -12,16 +12,18 @@ from data_quality.music_edm import (
     validate_row,  # validate one dict with include/exclude/auto-skip
     validate_frame,  # validate a pandas DataFrame (optional extra)
     list_checks,  # the ordered check ids
-    BPM_MIN,
-    BPM_MAX,
+    DEFAULT_STANDARDS,  # the ranges and tables the checks test against
+    load_standards,  # load your own standards file
 )
 ```
 
 ## Files
 
-- `constants.py` — validation ranges, Camelot key maps, filename character
-  replacements (incl. Unicode dashes and quotes), the `AudioFormat` /
-  `MetadataField` enums, `CHECK_TYPES`, and `INT_FIELDS`.
+- `standards/` — the `Standards` model, `DEFAULT_STANDARDS`, `load_standards`
+  and `default.json`: the ranges, required fields, Camelot table, subtitle
+  template and filename character replacements. See [Standards](#standards).
+- `constants.py` — the `AudioFormat` / `MetadataField` enums, `CHECK_TYPES`,
+  `INT_FIELDS`, and copies of the default standards for code written for 0.3.0.
 - `filenames.py` — `generate_filename`, which builds the file name stem the
   `filename_drift` check expects.
 - `registry.py` — the check registry: the frozen `Check` / `CheckContext` types,
@@ -45,6 +47,8 @@ The stable single-item entry point. Runs every check.
 def validate_metadata(
     fields: dict,
     filename_stem: str,
+    *,
+    standards: Standards | None = None,
 ) -> ValidationResult: ...
 ```
 
@@ -67,6 +71,7 @@ def validate_row(
     include: Iterable[str] | None = None,
     exclude: Iterable[str] | None = None,
     filename_stem: str | None = None,
+    standards: Standards | None = None,
 ) -> ValidationResult: ...
 ```
 
@@ -98,6 +103,7 @@ def validate_frame(
     source: str | None = None,  # "mp3tag_csv" | "itunes_txt"
     include: Iterable[str] | None = None,
     exclude: Iterable[str] | None = None,
+    standards: Standards | None = None,
 ) -> FrameValidationSummary: ...
 ```
 
@@ -246,17 +252,49 @@ Notes:
 `cross_source` for the `reconcile_frames` codes). `file` holds `unreadable`,
 which a consumer records when it cannot read a file's tags.
 
+## Standards
+
+The checks read every range and lookup table from a `Standards` object. Each
+runner, and `generate_filename`, takes `standards=`. With no argument, they use
+`DEFAULT_STANDARDS`, loaded from `standards/default.json`:
+
+```python
+DEFAULT_STANDARDS.bpm_min, DEFAULT_STANDARDS.bpm_max  # 100, 200
+DEFAULT_STANDARDS.year_min  # 1970
+DEFAULT_STANDARDS.required_fields  # the 9 fields missing_fields reports
+DEFAULT_STANDARDS.camelot_keys  # album -> expected initialkey (24 entries)
+DEFAULT_STANDARDS.camelot_notations  # valid album values, from camelot_keys
+DEFAULT_STANDARDS.initialkey_notations  # valid initialkey values, from camelot_keys
+DEFAULT_STANDARDS.subtitle_template  # "{artist} - {title} {album} {bpm} {year}"
+DEFAULT_STANDARDS.character_replacements  # filename characters (incl. Unicode dashes)
+```
+
+To use different values, copy `default.json`, change it, and load it:
+
+```python
+from data_quality.music_edm import load_standards, validate_row
+
+standards = load_standards("my_standards.json")  # validated; raises on a bad file
+result = validate_row(fields, standards=standards)
+```
+
+`load_standards` rejects a missing or unknown key, `bpm_min` greater than
+`bpm_max`, and an unknown required field. It also rejects a subtitle template
+that names a field outside `artist`, `title`, `album`, `bpm` and `year`. The
+design is in
+[docs/architecture-standards.md](../../../docs/architecture-standards.md).
+
 ## Constants
 
 ```python
-BPM_MIN, BPM_MAX  # 100, 200
-YEAR_MIN  # 1970
-CAMELOT_NOTATIONS  # valid album values
-INITIALKEY_NOTATIONS  # valid initialkey values
-CAMELOT_KEYS  # album -> expected initialkey
-CHARACTER_REPLACEMENTS  # filename sanitisation (incl. Unicode dashes and quotes)
 INT_FIELDS  # fields parsed to int (pydantic_error issue if unparseable)
+CHECK_TYPES  # issue code -> dashboard category
 ```
+
+`BPM_MIN`, `BPM_MAX`, `YEAR_MIN`, `CAMELOT_KEYS`, `CAMELOT_NOTATIONS`,
+`INITIALKEY_NOTATIONS` and `CHARACTER_REPLACEMENTS` are still importable, as
+copies of the default standards. The checks do not read them, so changing one
+changes no result.
 
 ## Using it from a consumer (e.g. the music pipeline)
 

@@ -2,7 +2,7 @@
 
 This document records the design decisions behind `data_quality.music_edm` and the reasons for them. Read it before you change how checks are selected, skipped or fed with data. For usage, see the [music_edm README](../src/data_quality/music_edm/README.md).
 
-Last updated: 2026-10-24.
+Last updated: 2026-12-20. For the standards the checks test against, see [Music EDM Standards Design](architecture-standards.md).
 
 ## Why the Registry Exists
 
@@ -24,19 +24,22 @@ The refactor in commits `7f1bd79` and `91847d9` (2026-10-23) split the checks in
 | `field_maps.py` | `SourceMap`, the `mp3tag_csv` and `itunes_txt` maps, and `resolve_source_map` |
 | `frame.py` | `validate_frame` and `FrameValidationSummary` |
 | `reconcile.py` | `reconcile_frames`, `ReconcileSummary` and `FieldMismatch` |
-| `constants.py` | Ranges, Camelot maps, `INT_FIELDS`, `CHARACTER_REPLACEMENTS` and `CHECK_TYPES` |
+| `standards/` | `Standards`, `DEFAULT_STANDARDS`, `load_standards` and `default.json` (the ranges, required fields and lookup tables) |
+| `constants.py` | The enums, `INT_FIELDS`, `CHECK_TYPES`, and copies of the default standards for code written for 0.3.0 |
 
 All check logic works on plain dicts and needs no pandas. Only `frame.py` and `reconcile.py` use pandas.
 
 ## Check Registry
 
-Each check is a frozen `Check(id, required, run, any_of)`. `required` is the set of canonical fields that must all be present for the check to run. If `any_of` is not empty, at least one of its fields must also be present. `run` reads values from `CheckContext.fields` with `.get()` and records issues with `result.add_issue(message, code, field)`.
+Each check is a frozen `Check(id, required, run, any_of)`. `required` is the set of canonical fields that must all be present for the check to run. If `any_of` is not empty, at least one of its fields must also be present. `run` reads values from `CheckContext.fields` with `.get()`, reads the ranges and tables from `CheckContext.standards`, and records issues with `result.add_issue(message, code, field)`.
+
+For `missing_fields` and `subtitle_drift`, a field set is a function of the standards in use. See [Field Sets That Depend on the Standards](architecture-standards.md#field-sets-that-depend-on-the-standards).
 
 `CHECK_REGISTRY` is a tuple, and its order is the execution order. `list_checks()` returns the ids in that order. The order sets the order of the issues and of the ids in `result.ran` and `result.skipped`.
 
 | Order | Id | Required fields | Issue codes |
 |---|---|---|---|
-| 1 | `missing_fields` | at least one of the 9 guard fields (see below) | `missing_fields` |
+| 1 | `missing_fields` | at least one of the required fields of the standards (see below) | `missing_fields` |
 | 2 | `bpm_range` | `bpm` | `value_out_of_range` |
 | 3 | `track_number_range` | `track_number` | `value_out_of_range` |
 | 4 | `year_range` | `year` | `value_out_of_range` |
@@ -45,7 +48,7 @@ Each check is a frozen `Check(id, required, run, any_of)`. `required` is the set
 | 7 | `corrupted_field` | `initialkey` | `corrupted_field` |
 | 8 | `invalid_key` | `initialkey` | `invalid_key` |
 | 9 | `key_album_mismatch` | `initialkey`, `album` | `key_album_mismatch` |
-| 10 | `subtitle_drift` | `artist`, `title`, `album`, `bpm`, `year`, `subtitle` | `subtitle_drift` |
+| 10 | `subtitle_drift` | `subtitle`, and each field the subtitle template names (by default `artist`, `title`, `album`, `bpm` and `year`) | `subtitle_drift` |
 | 11 | `filename_drift` | `artist`, `title` | `filename_drift`, `filename_case_drift` |
 | 12 | `artist_field_mismatch` | `artist` | `artist_field_mismatch` |
 | 13 | `title_format` | `title` | `title_format` |
@@ -53,7 +56,7 @@ Each check is a frozen `Check(id, required, run, any_of)`. `required` is the set
 | 15 | `bracketed_numbers` | at least one of `publisher`, `grouping` | `bracketed_numbers` |
 | 16 | `discogs_missing` | `discogs_id` | `discogs_missing`, `value_out_of_range` |
 
-The 9 guard fields are `title`, `artist`, `album`, `initialkey`, `encodedby`, `album_artist`, `album_artist_sort`, `subtitle` and `year`.
+The guard fields are the `required_fields` of the standards. The default standards have 9: `title`, `artist`, `album`, `initialkey`, `encodedby`, `album_artist`, `album_artist_sort`, `subtitle` and `year`.
 
 An id is a handle for selecting a check. A code is the label on an issue that `CHECK_TYPES` maps to a dashboard category. The codes are the stable contract for consumers. The message text can change. The id and the code differ where several checks emit one code (`bpm_range`, `track_number_range` and `year_range` all emit `value_out_of_range`), and where one check emits two codes:
 
@@ -193,9 +196,9 @@ On the 2026-10-21 exports, all 4,632 tracks matched on path. The only mismatches
 
 ## Filename Generation
 
-`generate_filename(artist, title)` builds the expected file name in these steps:
+`generate_filename(artist, title, standards=None)` builds the expected file name in these steps:
 
-1. Replace each character listed in `CHARACTER_REPLACEMENTS`.
+1. Replace each character listed in the `character_replacements` of the standards.
 2. Remove hyphens inside each field.
 3. Join artist and title with `-`.
 4. Replace the last `(` with `-`.
@@ -203,7 +206,7 @@ On the 2026-10-21 exports, all 4,632 tracks matched on path. The only mismatches
 
 The result never has more than two dashes. Step 2 removes every hyphen inside a field, including the dash lookalikes that step 1 maps to `-`. Only steps 3 and 4 add a dash. An earlier guard that raised an error for more than two dashes could never trigger, and is removed.
 
-`CHARACTER_REPLACEMENTS` turns Unicode dashes into `-` and removes typographic quotes, the same as their ASCII forms. Both kinds of character appear in real tags. Without these entries, a title with `’` (U+2019) or `‐` (U+2010) gives a different file name from the same title typed in ASCII.
+The default `character_replacements` turn Unicode dashes into `-` and removes typographic quotes, the same as their ASCII forms. Both kinds of character appear in real tags. Without these entries, a title with `’` (U+2019) or `‐` (U+2010) gives a different file name from the same title typed in ASCII.
 
 ## Changes From the Original Spec
 
@@ -225,5 +228,7 @@ The spec that guided the refactor required that every issue message stay byte-id
 - `categorize_issue` classifies a plain-string message by the fixed phrase that starts it. The earlier version searched the whole message for keywords, so track data inside the message could change the result. For example, a subtitle-drift message for a track titled "Missing" was classified as `missing_fields`. A test now checks that every message the checks emit classifies to its own code and field.
 - The `file_size` check is removed, with `MIN_FILE_SIZE_BYTES`, `SourceMap.size_from` and the `file_size_bytes` arguments. It compared the file size with a fixed 100 KB minimum to find broken files. It never fired on the 2026-10-21 export, where the smallest file is 5.2 MB. A broken file usually fails earlier, when the consumer cannot read its tags.
 - `models.py` is replaced by `filenames.py`, which holds only `generate_filename`. The `AudioMetadata` model and the pipeline config models (`Config`, `MetadataMapping`, `PathConfig`, `ValidationConfig`, `AudioFormatEnum`) are removed. No check used them, and `AudioMetadata` held a second copy of the check rules. This repo is to be the only source of the checks, so the registry is the only copy.
+
+- The ranges, required fields, Camelot table, subtitle format and filename characters moved from `constants.py` to `standards/default.json`. See [Music EDM Standards Design](architecture-standards.md).
 
 The full original spec, with its open questions and three rounds of review responses, is in the git history at commit `ee6fc28`.

@@ -27,6 +27,7 @@ from ..core.result import ValidationResult
 from .constants import INT_FIELDS
 from .field_maps import SourceMap, resolve_source_map
 from .registry import validate_row
+from .standards import Standards
 
 
 @dataclass
@@ -125,6 +126,7 @@ def validate_frame(
     source: str | None = None,
     include: Iterable[str] | None = None,
     exclude: Iterable[str] | None = None,
+    standards: Standards | None = None,
 ) -> FrameValidationSummary:
     """Validate every row of a DataFrame, aggregating per-row results.
 
@@ -141,6 +143,8 @@ def validate_frame(
         exclude: check ids to remove. The adapter also auto-excludes
             ``filename_drift`` when no filename column resolves, so it does not
             fire spuriously on every row. It is then listed in ``skipped_checks``.
+        standards: the standards to test every row against. ``None`` uses
+            ``DEFAULT_STANDARDS``.
 
     Returns:
         A :class:`FrameValidationSummary`.
@@ -230,6 +234,7 @@ def validate_frame(
             include=include,
             exclude=effective_exclude,
             filename_stem=stem,
+            standards=standards,
         )
 
         summary.total += 1

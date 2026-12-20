@@ -24,16 +24,9 @@ from pydantic import TypeAdapter, ValidationError
 
 from ..core.result import ValidationResult
 from .checks import EXPECTED_FIELDS
-from .constants import (
-    BPM_MAX,
-    BPM_MIN,
-    CAMELOT_KEYS,
-    CAMELOT_NOTATIONS,
-    INITIALKEY_NOTATIONS,
-    INT_FIELDS,
-    YEAR_MIN,
-)
+from .constants import INT_FIELDS
 from .filenames import generate_filename
+from .standards import DEFAULT_STANDARDS, Standards
 
 _INT_ADAPTER = TypeAdapter(int)
 
@@ -70,13 +63,24 @@ class CheckContext:
     from it via ``.get()`` so they never ``KeyError``. ``current_year`` is
     captured once per :func:`validate_row` call so every check sees the same
     "now". ``present`` is the set of canonical fields the source supplied (the
-    same set the auto-skip gate reads).
+    same set the auto-skip gate reads). ``standards`` holds the ranges, required
+    fields and lookup tables the checks test against.
     """
 
     fields: dict[str, Any]
     filename_stem: str | None
     current_year: int
     present: frozenset[str]
+    standards: Standards
+
+
+# A check's field set: fixed, or worked out from the standards in use (for
+# example missing_fields, whose fields are the standards' required_fields)
+FieldSet = frozenset[str] | Callable[[Standards], frozenset[str]]
+
+
+def _fields_for(field_set: FieldSet, standards: Standards) -> frozenset[str]:
+    return field_set(standards) if callable(field_set) else field_set
 
 
 @dataclass(frozen=True)
@@ -85,18 +89,22 @@ class Check:
 
     The check runs when every field in ``required`` is present and, if
     ``any_of`` is non-empty, at least one field in ``any_of`` is present.
+    Either set can be a function of the :class:`Standards` in use.
     """
 
     id: str
-    required: frozenset[str]
+    required: FieldSet
     run: Callable[[CheckContext, ValidationResult], None]
-    any_of: frozenset[str] = frozenset()
+    any_of: FieldSet = frozenset()
 
-    def can_run(self, present: frozenset[str]) -> bool:
+    def can_run(
+        self, present: frozenset[str], standards: Standards = DEFAULT_STANDARDS
+    ) -> bool:
         """``True`` when the fields in ``present`` satisfy this check's gate."""
-        if not self.required <= present:
+        if not _fields_for(self.required, standards) <= present:
             return False
-        return not self.any_of or bool(self.any_of & present)
+        any_of = _fields_for(self.any_of, standards)
+        return not any_of or bool(any_of & present)
 
 
 # --- The 16 check callables ------------------------------------------------
@@ -110,7 +118,7 @@ def _check_missing_fields(ctx: CheckContext, result: ValidationResult) -> None:
     flagged = result.flagged_fields()
     missing = [
         name
-        for name in _GUARD_FIELDS_ORDERED
+        for name in ctx.standards.required_fields
         if name in ctx.present and not ctx.fields.get(name) and name not in flagged
     ]
     if missing:
@@ -124,9 +132,10 @@ def _check_missing_fields(ctx: CheckContext, result: ValidationResult) -> None:
 def _check_bpm_range(ctx: CheckContext, result: ValidationResult) -> None:
     # 2. BPM range
     bpm = ctx.fields.get("bpm")
-    if bpm is not None and (bpm < BPM_MIN or bpm > BPM_MAX):
+    low, high = ctx.standards.bpm_min, ctx.standards.bpm_max
+    if bpm is not None and (bpm < low or bpm > high):
         result.add_issue(
-            f"BPM out of range: {bpm} (must be {BPM_MIN}-{BPM_MAX})",
+            f"BPM out of range: {bpm} (must be {low}-{high})",
             "value_out_of_range",
             "bpm",
         )
@@ -136,13 +145,14 @@ def _check_track_number_range(ctx: CheckContext, result: ValidationResult) -> No
     # Track number range, only when BPM is blank: the track number holds the
     # BPM, and with a BPM present bpm_range and bpm_track_mismatch cover it.
     track = ctx.fields.get("track_number")
+    low, high = ctx.standards.bpm_min, ctx.standards.bpm_max
     if (
         ctx.fields.get("bpm") is None
         and track is not None
-        and (track < BPM_MIN or track > BPM_MAX)
+        and (track < low or track > high)
     ):
         result.add_issue(
-            f"Track number out of range: {track} (must be {BPM_MIN}-{BPM_MAX})",
+            f"Track number out of range: {track} (must be {low}-{high})",
             "value_out_of_range",
             "track_number",
         )
@@ -151,9 +161,10 @@ def _check_track_number_range(ctx: CheckContext, result: ValidationResult) -> No
 def _check_year_range(ctx: CheckContext, result: ValidationResult) -> None:
     # 3. Year range
     year = ctx.fields.get("year")
-    if year is not None and (year < YEAR_MIN or year > ctx.current_year):
+    year_min = ctx.standards.year_min
+    if year is not None and (year < year_min or year > ctx.current_year):
         result.add_issue(
-            f"Year out of range: {year} (must be {YEAR_MIN}-{ctx.current_year})",
+            f"Year out of range: {year} (must be {year_min}-{ctx.current_year})",
             "value_out_of_range",
             "year",
         )
@@ -174,7 +185,7 @@ def _check_bpm_track_mismatch(ctx: CheckContext, result: ValidationResult) -> No
 def _check_invalid_camelot(ctx: CheckContext, result: ValidationResult) -> None:
     # 5. Album is valid Camelot notation
     album = ctx.fields.get("album")
-    if album and album not in CAMELOT_NOTATIONS:
+    if album and album not in ctx.standards.camelot_notations:
         result.add_issue(
             f"Album '{album}' is not valid Camelot notation",
             "invalid_camelot",
@@ -201,7 +212,11 @@ def _is_corrupted_key(key: str | None) -> bool:
 def _check_invalid_key(ctx: CheckContext, result: ValidationResult) -> None:
     # Initial key is valid notation (a corrupted key is left to corrupted_field)
     key = ctx.fields.get("initialkey")
-    if key and not _is_corrupted_key(key) and key not in INITIALKEY_NOTATIONS:
+    if (
+        key
+        and not _is_corrupted_key(key)
+        and key not in ctx.standards.initialkey_notations
+    ):
         result.add_issue(
             f"Initial key '{key}' is not valid notation",
             "invalid_key",
@@ -214,7 +229,7 @@ def _check_key_album_mismatch(ctx: CheckContext, result: ValidationResult) -> No
     key = ctx.fields.get("initialkey")
     album = ctx.fields.get("album")
     if album and key and not _is_corrupted_key(key):
-        expected_key = CAMELOT_KEYS.get(album)
+        expected_key = ctx.standards.camelot_keys.get(album)
         if expected_key and key != expected_key:
             result.add_issue(
                 f"Key '{key}' doesn't match album '{album}' "
@@ -225,15 +240,13 @@ def _check_key_album_mismatch(ctx: CheckContext, result: ValidationResult) -> No
 
 
 def _check_subtitle_drift(ctx: CheckContext, result: ValidationResult) -> None:
-    # 8. Subtitle freshness
-    artist = ctx.fields.get("artist")
-    title = ctx.fields.get("title")
-    album = ctx.fields.get("album")
-    bpm = ctx.fields.get("bpm")
-    year = ctx.fields.get("year")
+    # 8. Subtitle freshness: compare only when every field the template
+    # names has a value
+    standards = ctx.standards
+    values = {name: ctx.fields.get(name) for name in standards.subtitle_fields}
     subtitle = ctx.fields.get("subtitle")
-    if all([artist, title, album, bpm, year]):
-        expected_sub = f"{artist} - {title} {album} {bpm} {year}"
+    if all(values.values()):
+        expected_sub = standards.subtitle_template.format(**values)
         if subtitle and subtitle != expected_sub:
             result.add_issue(
                 f"Subtitle drift: got '{subtitle}', expected '{expected_sub}'",
@@ -248,7 +261,7 @@ def _check_filename_drift(ctx: CheckContext, result: ValidationResult) -> None:
     title = ctx.fields.get("title")
     if not (artist and title):
         return
-    expected_fn = generate_filename(artist, title)
+    expected_fn = generate_filename(artist, title, standards=ctx.standards)
     stem = ctx.filename_stem
     if stem is not None and stem.lower() == expected_fn.lower():
         if stem != expected_fn:
@@ -344,22 +357,21 @@ def _check_discogs_missing(ctx: CheckContext, result: ValidationResult) -> None:
 # Required-field sets use the INTERSECTION rule ("Required-Field Rule" in
 # docs/architecture-checks-registry.md): the fields without
 # which *no* branch of the check can fire — not the union of every field any
-# branch mentions.
-_GUARD_FIELDS_ORDERED = (
-    "title",
-    "artist",
-    "album",
-    "initialkey",
-    "encodedby",
-    "album_artist",
-    "album_artist_sort",
-    "subtitle",
-    "year",
-)
-_GUARD_FIELDS = frozenset(_GUARD_FIELDS_ORDERED)
+# branch mentions. Two sets come from the standards in use: missing_fields
+# checks the standards' required_fields, and subtitle_drift needs the fields
+# its subtitle template names.
+
+
+def _required_fields(standards: Standards) -> frozenset[str]:
+    return frozenset(standards.required_fields)
+
+
+def _subtitle_inputs(standards: Standards) -> frozenset[str]:
+    return standards.subtitle_fields | {"subtitle"}
+
 
 CHECK_REGISTRY: tuple[Check, ...] = (
-    Check("missing_fields", frozenset(), _check_missing_fields, _GUARD_FIELDS),
+    Check("missing_fields", frozenset(), _check_missing_fields, _required_fields),
     Check("bpm_range", frozenset({"bpm"}), _check_bpm_range),
     Check("track_number_range", frozenset({"track_number"}), _check_track_number_range),
     Check("year_range", frozenset({"year"}), _check_year_range),
@@ -378,7 +390,7 @@ CHECK_REGISTRY: tuple[Check, ...] = (
     ),
     Check(
         "subtitle_drift",
-        frozenset({"artist", "title", "album", "bpm", "year", "subtitle"}),
+        _subtitle_inputs,
         _check_subtitle_drift,
     ),
     Check("filename_drift", frozenset({"artist", "title"}), _check_filename_drift),
@@ -426,6 +438,7 @@ def validate_row(
     include: Iterable[str] | None = None,
     exclude: Iterable[str] | None = None,
     filename_stem: str | None = None,
+    standards: Standards | None = None,
     _resolve_all: bool = False,
 ) -> ValidationResult:
     """Run a selectable subset of the registry over one dict of fields.
@@ -444,6 +457,8 @@ def validate_row(
             applied after ``include`` — exclude always wins on conflict. Unknown
             ids raise ``ValueError``; an empty iterable is benign.
         filename_stem: passed to the filename-drift check.
+        standards: the ranges, required fields and lookup tables to test
+            against. ``None`` uses ``DEFAULT_STANDARDS``.
 
     Returns:
         A :class:`ValidationResult` with ``passed``, structured ``issues``, the
@@ -454,6 +469,7 @@ def validate_row(
         ValueError: for unknown/empty include/exclude ids.
     """
     current_year = datetime.now().year
+    standards = standards or DEFAULT_STANDARDS
 
     # Up-front id validation (before any check runs, so an empty-input caller
     # still gets a typo'd id reported).
@@ -495,12 +511,13 @@ def validate_row(
         filename_stem=filename_stem,
         current_year=current_year,
         present=present,
+        standards=standards,
     )
 
     for check in CHECK_REGISTRY:
         if check.id not in selected:
             continue
-        if check.can_run(present):
+        if check.can_run(present, standards):
             check.run(ctx, result)
             result.ran.append(check.id)
         else:

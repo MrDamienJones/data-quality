@@ -14,6 +14,7 @@ import importlib.util
 
 import data_quality
 from data_quality.music_edm import (
+    DEFAULT_STANDARDS,
     generate_filename,
     list_checks,
     reconcile_frames,
@@ -25,6 +26,9 @@ from data_quality.music_edm import (
 def main() -> None:
     assert importlib.util.find_spec("pandas") is None, "pandas must not be installed"
     assert "site-packages" in data_quality.__file__, data_quality.__file__
+    # The default standards load from the JSON file inside the wheel
+    assert DEFAULT_STANDARDS.bpm_max == 200, DEFAULT_STANDARDS
+    assert len(DEFAULT_STANDARDS.camelot_keys) == 24, DEFAULT_STANDARDS
 
     artist, title = "Artist", "Some Track (Extended Mix)"
     fields = {
