@@ -5,7 +5,10 @@ Public API:
 - Filenames: ``generate_filename``.
 - Checks: ``validate_metadata`` (the full suite on an extracted dict) and
   ``categorize_issue``.
-- Constants: ranges, Camelot maps, enums and the check-type map.
+- Standards: ``Standards``, ``DEFAULT_STANDARDS`` and ``load_standards``. The
+  checks read every range and lookup table from a ``Standards`` object.
+- Constants: enums, the check-type map, and copies of the default standards
+  (kept for code written for 0.3.0).
 """
 
 from ..core.result import ValidationIssue, ValidationResult
@@ -27,6 +30,7 @@ from .filenames import generate_filename
 from .frame import FrameValidationSummary, validate_frame
 from .reconcile import FieldMismatch, ReconcileSummary, reconcile_frames
 from .registry import CHECK_REGISTRY, Check, list_checks, validate_row
+from .standards import DEFAULT_STANDARDS, Standards, load_standards
 
 __all__ = [
     # checks
@@ -54,6 +58,10 @@ __all__ = [
     "ValidationResult",
     # filenames
     "generate_filename",
+    # standards
+    "Standards",
+    "DEFAULT_STANDARDS",
+    "load_standards",
     # constants
     "AudioFormat",
     "MetadataField",

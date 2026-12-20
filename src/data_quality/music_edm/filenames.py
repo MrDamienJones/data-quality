@@ -1,18 +1,27 @@
 """Expected-filename generation for music files.
 
 ``generate_filename`` turns an artist and a title into the file name stem the
-``filename_drift`` check expects. The character rules live in
-``CHARACTER_REPLACEMENTS`` in ``constants.py``.
+``filename_drift`` check expects. The character rules are the
+``character_replacements`` of a :class:`~data_quality.music_edm.standards.Standards`.
 """
 
-from .constants import CHARACTER_REPLACEMENTS
+from __future__ import annotations
+
+from .standards import DEFAULT_STANDARDS, Standards
 
 
-def generate_filename(artist: str, title: str) -> str:
-    """Generate the expected file name stem from artist and title."""
+def generate_filename(
+    artist: str, title: str, *, standards: Standards | None = None
+) -> str:
+    """Generate the expected file name stem from artist and title.
+
+    ``standards`` supplies the character replacements. ``None`` uses
+    :data:`~data_quality.music_edm.standards.DEFAULT_STANDARDS`.
+    """
+    replacements = (standards or DEFAULT_STANDARDS).character_replacements
 
     def process_field(field: str) -> str:
-        for old_char, new_char in CHARACTER_REPLACEMENTS.items():
+        for old_char, new_char in replacements.items():
             field = field.replace(old_char, new_char)
         # Remove hyphens from within the field
         field = field.replace("-", "")

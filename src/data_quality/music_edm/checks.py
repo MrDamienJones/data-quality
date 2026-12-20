@@ -15,9 +15,12 @@ checks run anywhere — a pipeline, a notebook, a test, a different repo.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..core.result import ValidationIssue, ValidationResult
+
+if TYPE_CHECKING:  # standards imports EXPECTED_FIELDS from this module
+    from .standards import Standards
 
 # Canonical field names the checks expect in the input dict.
 EXPECTED_FIELDS = (
@@ -92,6 +95,8 @@ def categorize_issue(issue: str) -> tuple[str, str]:
 def validate_metadata(
     fields: dict[str, Any],
     filename_stem: str,
+    *,
+    standards: Standards | None = None,
 ) -> ValidationResult:
     """Run all music metadata checks on an extracted dict of fields.
 
@@ -102,6 +107,8 @@ def validate_metadata(
             as a ``pydantic_error`` issue.
         filename_stem: the file name without its extension, used for the
             filename-drift check.
+        standards: the standards to test against. ``None`` uses
+            ``DEFAULT_STANDARDS``.
 
     Returns:
         A :class:`ValidationResult` with ``passed`` and structured ``issues``.
@@ -113,5 +120,6 @@ def validate_metadata(
     return validate_row(
         fields,
         filename_stem=filename_stem,
+        standards=standards,
         _resolve_all=True,
     )
