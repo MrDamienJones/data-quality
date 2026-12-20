@@ -55,7 +55,7 @@ These stay in code, because they describe how the checks work, not the values th
 - `bpm_min` greater than `bpm_max`
 - an empty `required_fields` or `camelot_keys`
 - a required field that is not in `EXPECTED_FIELDS`, or the same field twice
-- a subtitle template that names no field, names a field outside the five above, or is not a valid template
+- a subtitle template that names no field, has a positional field (`{}`), names a field outside the five above, or is not a valid template
 
 The model is frozen. To use a different value, load a different file, or build a new model with `Standards.model_validate`. `model_copy(update=...)` does not validate the new values.
 

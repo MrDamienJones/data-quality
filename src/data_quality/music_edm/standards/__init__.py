@@ -63,9 +63,13 @@ class Standards(BaseModel):
             raise ValueError(f"unknown required_fields: {', '.join(unknown)}")
         if len(set(self.required_fields)) != len(self.required_fields):
             raise ValueError("required_fields contains a field more than once")
-        if not self.subtitle_fields:
+        names = _template_field_names(self.subtitle_template)
+        if "" in names:
+            # "{}" is a positional field: format(**values) cannot fill it
+            raise ValueError("subtitle_template has a positional field ({})")
+        if not names:
             raise ValueError("subtitle_template names no field")
-        unknown = sorted(self.subtitle_fields - SUBTITLE_FIELDS)
+        unknown = sorted(set(names) - SUBTITLE_FIELDS)
         if unknown:
             raise ValueError(f"subtitle_template names unknown fields: {unknown}")
         return self
@@ -83,11 +87,21 @@ class Standards(BaseModel):
     @property
     def subtitle_fields(self) -> frozenset[str]:
         """The fields the subtitle template names."""
-        try:
-            parsed = list(string.Formatter().parse(self.subtitle_template))
-        except ValueError as e:
-            raise ValueError(f"subtitle_template is not a valid template: {e}") from e
-        return frozenset(name for _, name, _, _ in parsed if name)
+        return frozenset(_template_field_names(self.subtitle_template))
+
+
+def _template_field_names(template: str) -> list[str]:
+    """The field names in a ``str.format`` template, in order. A positional
+    field (``{}``) is an empty string.
+
+    Raises:
+        ValueError: the template is not a valid ``str.format`` template.
+    """
+    try:
+        parsed = list(string.Formatter().parse(template))
+    except ValueError as e:
+        raise ValueError(f"subtitle_template is not a valid template: {e}") from e
+    return [name for _, name, _, _ in parsed if name is not None]
 
 
 def load_standards(path: str | Path) -> Standards:

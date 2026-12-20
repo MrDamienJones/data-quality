@@ -105,6 +105,8 @@ def test_load_standards_reads_a_custom_file(tmp_path):
         ({"subtitle_template": "{artist} {label}"}, "unknown fields"),
         ({"subtitle_template": "no fields"}, "names no field"),
         ({"subtitle_template": "{artist"}, "not a valid template"),
+        # Regression: "{}" passed validation, then subtitle_drift raised IndexError
+        ({"subtitle_template": "{} - {title}"}, "positional field"),
         ({"genre_list": ["House"]}, "Extra inputs"),
     ],
 )
