@@ -67,6 +67,7 @@ _MESSAGE_PREFIXES: tuple[tuple[str, str, str], ...] = (
     ("Publisher contains", "bracketed_numbers", "publisher"),
     ("Grouping contains", "bracketed_numbers", "grouping"),
     ("Publisher '", "publisher_grouping", "grouping"),
+    ("Stray space in ", "whitespace", ""),
 )
 
 
@@ -85,6 +86,8 @@ def categorize_issue(issue: str) -> tuple[str, str]:
         if issue.startswith(prefix):
             if code == "missing_fields":
                 return code, issue.removeprefix(prefix)
+            if code == "whitespace":  # "Stray space in <field>: '<value>'"
+                return code, issue.removeprefix(prefix).split(":", 1)[0]
             return code, field
     if issue.startswith("Pydantic: "):
         parts = issue.split(":", 2)

@@ -3,6 +3,7 @@
   "bpm_max": 200,
   "year_min": 1970,
   "required_fields": [
+    "bpm",
     "title",
     "artist",
     "album",

@@ -231,6 +231,7 @@ def _one_issue_per_message_kind():
         ({"publisher": "Label (12)"}, {}),
         ({"grouping": "Label [12]"}, {}),
         ({"bpm": "12x"}, {}),
+        ({"grouping": "Label "}, {}),
     ]
     issues = []
     for fields, kwargs in cases:

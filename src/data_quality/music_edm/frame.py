@@ -102,6 +102,17 @@ def _coerce_str(value: Any) -> str | None:
     return text or None
 
 
+def _coerce_raw(value: Any) -> str | None:
+    """A DataFrame cell as text, untrimmed, or None when it is missing.
+
+    validate_row trims text itself, and its whitespace check reports the
+    untrimmed value. Called only from inside ``validate_frame``.
+    """
+    if _is_missing(value):
+        return None
+    return str(value)
+
+
 def _derive_stem(cell: Any, source_map: SourceMap) -> str | None:
     """The filename stem from a filename cell, per the map's rules.
 
@@ -114,8 +125,10 @@ def _derive_stem(cell: Any, source_map: SourceMap) -> str | None:
         # ntpath splits on both "\" and "/", so a Windows path from an iTunes
         # export works on any OS (posixpath ignores "\").
         stem = ntpath.basename(stem)
-    if source_map.filename_strip_suffix:
-        stem = stem.removesuffix(source_map.filename_strip_suffix)
+    suffix = source_map.filename_strip_suffix
+    # In any letter case: an export lists "Track.Mp3" as it is on disk
+    if suffix and stem.lower().endswith(suffix.lower()):
+        stem = stem[: -len(suffix)]
     return stem
 
 
@@ -221,7 +234,7 @@ def validate_frame(
                 # reports an unparseable one as a pydantic_error issue.
                 fields[canonical] = None if _is_missing(cell) else cell
             else:
-                fields[canonical] = _coerce_str(cell)
+                fields[canonical] = _coerce_raw(cell)
 
         stem = (
             _derive_stem(row.get(filename_from), source_map)

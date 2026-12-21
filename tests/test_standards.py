@@ -41,7 +41,7 @@ def test_default_standards_hold_the_documented_values():
     assert DEFAULT_STANDARDS.year_min == 1970
     assert len(DEFAULT_STANDARDS.camelot_keys) == 24
     assert DEFAULT_STANDARDS.camelot_keys["08B-CM"] == "C"
-    assert DEFAULT_STANDARDS.required_fields[0] == "title"
+    assert DEFAULT_STANDARDS.required_fields[0] == "bpm"
     assert DEFAULT_STANDARDS.subtitle_template == (
         "{artist} - {title} {album} {bpm} {year}"
     )
