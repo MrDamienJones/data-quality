@@ -151,11 +151,11 @@ validate_frame(df, source="itunes_txt", exclude=["invalid_camelot"])
 from data_quality.music_edm import validate_row, list_checks
 
 validate_row(fields, exclude=["discogs_missing"])
-list_checks()  # the 16 check ids you can include/exclude
+list_checks()  # the 17 check ids you can include/exclude
 ```
 
 See the [music_edm docs](src/data_quality/music_edm/README.md) for the full field list,
-all 16 checks, the source maps, and the cross-source check.
+all 17 checks, the source maps, and the cross-source check.
 
 ### Use your own standards
 

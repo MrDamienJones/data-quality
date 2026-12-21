@@ -21,6 +21,7 @@ EXPECTED_IDS = [
     "publisher_grouping",
     "bracketed_numbers",
     "discogs_missing",
+    "whitespace",
 ]
 
 
@@ -138,7 +139,7 @@ def test_missing_fields_checks_only_guard_fields_present():
 
 
 def test_missing_fields_skips_when_no_guard_field_present():
-    result = validate_row({"bpm": 128}, include=["missing_fields"])
+    result = validate_row({"discogs_id": 1}, include=["missing_fields"])
     assert result.skipped == ["missing_fields"]
     assert result.ran == []
 

@@ -2,7 +2,7 @@
 
 Audio metadata data quality checks for the EDM library, decoupled from file I/O.
 The caller supplies an extracted dict of fields (or a DataFrame); this package
-validates it. The checks are organised as an ordered **registry** of 16 named
+validates it. The checks are organised as an ordered **registry** of 17 named
 units, runnable individually, as a selectable subset, or across a whole
 DataFrame.
 
@@ -27,7 +27,7 @@ from data_quality.music_edm import (
 - `filenames.py` — `generate_filename`, which builds the file name stem the
   `filename_drift` check expects.
 - `registry.py` — the check registry: the frozen `Check` / `CheckContext` types,
-  the ordered `CHECK_REGISTRY` (16 units), `list_checks()`, and `validate_row`.
+  the ordered `CHECK_REGISTRY` (17 units), `list_checks()`, and `validate_row`.
 - `checks.py` — `validate_metadata(...)` (a thin wrapper over the registry),
   `categorize_issue(...)`, and `EXPECTED_FIELDS`.
 - `field_maps.py` — `SourceMap` plus the ready-made `mp3tag_csv` / `itunes_txt`
@@ -212,7 +212,7 @@ It then appears in `skipped_checks`, unless you excluded it yourself.
 
 ## Checks: ids, required fields, issue codes
 
-`list_checks()` returns these 16 ids in this order. The **id** is the registry
+`list_checks()` returns these 17 ids in this order. The **id** is the registry
 handle (for include/exclude); the **code** is what each issue carries and what
 `CHECK_TYPES` / `categorize_issue` key on. They coincide except where noted.
 
@@ -234,6 +234,7 @@ handle (for include/exclude); the **code** is what each issue carries and what
 | 14 | `publisher_grouping` | publisher, grouping | `publisher_grouping` |
 | 15 | `bracketed_numbers` | at least one of: publisher, grouping | `bracketed_numbers` |
 | 16 | `discogs_missing` | discogs_id | `discogs_missing`, `value_out_of_range` (negative id) |
+| 17 | `whitespace` | at least one text field | `whitespace` (a leading or trailing space in a text field) |
 
 Notes:
 
@@ -261,7 +262,7 @@ runner, and `generate_filename`, takes `standards=`. With no argument, they use
 ```python
 DEFAULT_STANDARDS.bpm_min, DEFAULT_STANDARDS.bpm_max  # 100, 200
 DEFAULT_STANDARDS.year_min  # 1970
-DEFAULT_STANDARDS.required_fields  # the 9 fields missing_fields reports
+DEFAULT_STANDARDS.required_fields  # the 10 fields missing_fields reports, bpm first
 DEFAULT_STANDARDS.camelot_keys  # album -> expected initialkey (24 entries)
 DEFAULT_STANDARDS.camelot_notations  # valid album values, from camelot_keys
 DEFAULT_STANDARDS.initialkey_notations  # valid initialkey values, from camelot_keys

@@ -1,6 +1,6 @@
 """Ordered registry of individually addressable music-metadata checks.
 
-The checks of the original ``validate_metadata`` are held here as 16 named
+The checks are held here as 17 named
 :class:`Check` units in :data:`CHECK_REGISTRY`, an ordered tuple. Each unit
 declares the canonical fields it needs to be *present* to run and a callable
 that appends issues to a :class:`ValidationResult`.
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -60,7 +60,9 @@ class CheckContext:
 
     ``fields`` is the full resolved canonical dict (every ``EXPECTED_FIELDS``
     key present, ``None`` where the source supplied nothing); callables read
-    from it via ``.get()`` so they never ``KeyError``. ``current_year`` is
+    from it via ``.get()`` so they never ``KeyError``. Text values are trimmed:
+    ``stray_spaces`` holds the untrimmed value of each text field that had
+    leading or trailing spaces, for the ``whitespace`` check. ``current_year`` is
     captured once per :func:`validate_row` call so every check sees the same
     "now". ``present`` is the set of canonical fields the source supplied (the
     same set the auto-skip gate reads). ``standards`` holds the ranges, required
@@ -72,6 +74,7 @@ class CheckContext:
     current_year: int
     present: frozenset[str]
     standards: Standards
+    stray_spaces: dict[str, str] = field(default_factory=dict)
 
 
 # A check's field set: fixed, or worked out from the standards in use (for
@@ -107,7 +110,31 @@ class Check:
         return not any_of or bool(any_of & present)
 
 
-# --- The 16 check callables ------------------------------------------------
+# The canonical fields that hold text (the others are parsed as integers)
+TEXT_FIELDS: tuple[str, ...] = tuple(f for f in EXPECTED_FIELDS if f not in INT_FIELDS)
+
+
+def _trim(value: Any) -> Any:
+    """Text without leading or trailing spaces, and None for blank text.
+    Other values are returned unchanged."""
+    if isinstance(value, str):
+        return value.strip() or None
+    return value
+
+
+def _stray_spaces(fields: dict[str, Any]) -> dict[str, str]:
+    """The untrimmed value of each text field with leading or trailing spaces.
+    Blank text is left out: missing_fields reports it."""
+    return {
+        name: value
+        for name in TEXT_FIELDS
+        if isinstance(value := fields.get(name), str)
+        and value.strip()
+        and value != value.strip()
+    }
+
+
+# --- The 17 check callables ------------------------------------------------
 
 
 def _check_missing_fields(ctx: CheckContext, result: ValidationResult) -> None:
@@ -352,6 +379,13 @@ def _check_discogs_missing(ctx: CheckContext, result: ValidationResult) -> None:
         )
 
 
+def _check_whitespace(ctx: CheckContext, result: ValidationResult) -> None:
+    # 17. No leading or trailing spaces in a text tag. The other checks
+    # compare trimmed values, so this is the one check that reports them.
+    for name, value in ctx.stray_spaces.items():
+        result.add_issue(f"Stray space in {name}: {value!r}", "whitespace", name)
+
+
 # --- The ordered registry ----------------------------------------------------
 
 # Required-field sets use the INTERSECTION rule ("Required-Field Rule" in
@@ -412,6 +446,7 @@ CHECK_REGISTRY: tuple[Check, ...] = (
         frozenset({"publisher", "grouping"}),
     ),
     Check("discogs_missing", frozenset({"discogs_id"}), _check_discogs_missing),
+    Check("whitespace", frozenset(), _check_whitespace, frozenset(TEXT_FIELDS)),
 )
 
 _REGISTRY_BY_ID: dict[str, Check] = {check.id: check for check in CHECK_REGISTRY}
@@ -449,7 +484,9 @@ def validate_row(
             fields auto-skip the check and record its id in ``result.skipped``.
             Int fields (``bpm``, ``track_number``, ``year``, ``discogs_id``)
             accept ints, integral floats or integer strings such as ``"128"``;
-            any other value is reported as a ``pydantic_error`` issue.
+            any other value is reported as a ``pydantic_error`` issue. Text
+            fields are trimmed before the checks run, and blank text is
+            ``None``. The ``whitespace`` check reports the untrimmed values.
         include: check ids to run, in registry order. ``None`` runs the full
             registry. An empty iterable is a caller error and raises
             ``ValueError``. Unknown ids raise ``ValueError``.
@@ -501,7 +538,7 @@ def validate_row(
         name: (
             _resolve_int_field(name, fields.get(name), result)
             if name in INT_FIELDS
-            else fields.get(name)
+            else _trim(fields.get(name))
         )
         for name in EXPECTED_FIELDS
     }
@@ -512,6 +549,7 @@ def validate_row(
         current_year=current_year,
         present=present,
         standards=standards,
+        stray_spaces=_stray_spaces(fields),
     )
 
     for check in CHECK_REGISTRY:

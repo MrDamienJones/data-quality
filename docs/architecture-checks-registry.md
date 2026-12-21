@@ -18,7 +18,7 @@ The refactor in commits `7f1bd79` and `91847d9` (2026-10-23) split the checks in
 
 | Module | Contents |
 |---|---|
-| `registry.py` | `Check`, `CheckContext`, the ordered `CHECK_REGISTRY`, the 16 check functions, `validate_row` and `list_checks` |
+| `registry.py` | `Check`, `CheckContext`, the ordered `CHECK_REGISTRY`, the 17 check functions, `validate_row` and `list_checks` |
 | `checks.py` | `validate_metadata` (a wrapper over `validate_row`), `categorize_issue` and `EXPECTED_FIELDS` |
 | `filenames.py` | `generate_filename` |
 | `field_maps.py` | `SourceMap`, the `mp3tag_csv` and `itunes_txt` maps, and `resolve_source_map` |
@@ -55,8 +55,9 @@ For `missing_fields` and `subtitle_drift`, a field set is a function of the stan
 | 14 | `publisher_grouping` | `publisher`, `grouping` | `publisher_grouping` |
 | 15 | `bracketed_numbers` | at least one of `publisher`, `grouping` | `bracketed_numbers` |
 | 16 | `discogs_missing` | `discogs_id` | `discogs_missing`, `value_out_of_range` |
+| 17 | `whitespace` | at least one text field (every field except `bpm`, `track_number`, `year` and `discogs_id`) | `whitespace` |
 
-The guard fields are the `required_fields` of the standards. The default standards have 9: `title`, `artist`, `album`, `initialkey`, `encodedby`, `album_artist`, `album_artist_sort`, `subtitle` and `year`.
+The guard fields are the `required_fields` of the standards. The default standards have 10: `bpm`, `title`, `artist`, `album`, `initialkey`, `encodedby`, `album_artist`, `album_artist_sort`, `subtitle` and `year`. Before v0.5.0, `bpm` was not required.
 
 An id is a handle for selecting a check. A code is the label on an issue that `CHECK_TYPES` maps to a dashboard category. The codes are the stable contract for consumers. The message text can change. The id and the code differ where several checks emit one code (`bpm_range`, `track_number_range` and `year_range` all emit `value_out_of_range`), and where one check emits two codes:
 
@@ -121,6 +122,14 @@ A check runs only when every field in its required set is a key in the input dic
 
 A field that has this issue is not also reported by `missing_fields` or `discogs_missing`.
 
+## Text Fields and Stray Spaces
+
+Added in v0.5.0. `validate_row` trims each text field before the checks run, and blank text becomes `None`. Every check therefore compares trimmed values: a grouping `"Monster Pure "` equals a publisher `"Monster Pure"`.
+
+A space at the start or end of a tag is still a data quality problem. An export shows it, and a subtitle made from an untrimmed artist has two spaces. The `whitespace` check is the one check that reports it. It reads the untrimmed values and reports each text field that has a leading or trailing space, tab or line break, for example `Stray space in grouping: 'Monster Pure '`. It does not report blank text, because `missing_fields` reports that, and it does not report spaces inside a value.
+
+Before v0.5.0, `validate_frame` trimmed text and `validate_row` did not, so the two gave different results for the same values. Now both trim in the same place: the DataFrame adapter passes the cell text as it is, and `validate_row` trims it.
+
 The rule behind this design: a data problem is reported as an issue, and only an unexpected fault raises an exception. A bad value in one track must not stop a run over a whole library, and it must not disappear without a report.
 
 ## DataFrame Adapter
@@ -144,7 +153,7 @@ This exclusion wins over an explicit `include`. The check could not run for lack
 
 ### Filenames
 
-When `SourceMap.filename_basename` is true, the adapter takes the file name from a full path with `ntpath.basename`, then removes `filename_strip_suffix`. `ntpath` splits on both `\` and `/` on every operating system. iTunes on Windows exports paths such as `C:\...\Track.mp3`, and `os.path.basename` does not split those on Linux, which includes the GitHub Actions CI.
+When `SourceMap.filename_basename` is true, the adapter takes the file name from a full path with `ntpath.basename`, then removes `filename_strip_suffix`. It removes the suffix in any letter case, so `Track.Mp3` gives `Track`. Before v0.5.0, it removed only the exact case. `ntpath` splits on both `\` and `/` on every operating system. iTunes on Windows exports paths such as `C:\...\Track.mp3`, and `os.path.basename` does not split those on Linux, which includes the GitHub Actions CI.
 
 ### Pandas Is Optional
 

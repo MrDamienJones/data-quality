@@ -58,7 +58,7 @@ def test_mp3tag_frame_all_pass():
     # mp3tag_csv carries no discogs column, so only discogs_missing skips.
     assert summary.skipped_checks == {"discogs_missing"}
     assert "missing_fields" in summary.checks_run
-    assert len(summary.checks_selected) == 16
+    assert len(summary.checks_selected) == 17
 
 
 @pytest.mark.parametrize(
@@ -233,8 +233,8 @@ def test_itunes_txt_frame_skips_and_coverage():
     # missing_fields runs on the guard fields iTunes carries.
     assert "missing_fields" in summary.checks_run
     # invalid_camelot was excluded by the caller, so it is in neither set.
-    assert len(summary.checks_run) == 7
-    assert len(summary.checks_selected) == 15
+    assert len(summary.checks_run) == 8  # whitespace runs on the text fields
+    assert len(summary.checks_selected) == 16
 
 
 def test_itunes_windows_location_basename_on_any_os():
