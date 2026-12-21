@@ -7,4 +7,4 @@ Domains live in subpackages:
 Domain-agnostic result types live in ``data_quality.core``.
 """
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
