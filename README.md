@@ -183,8 +183,7 @@ pre-commit install                    # installs commit + push hooks
 pytest
 ```
 
-Run the hooks across the whole tree at any time (with the venv activated, so
-the local `pytest` hook resolves `python -m pytest` against it):
+Run the hooks on all files at any time, with the venv activated:
 
 ```powershell
 pre-commit run --all-files
@@ -200,9 +199,12 @@ Configured in `.pre-commit-config.yaml`:
 - [gitleaks](https://github.com/gitleaks/gitleaks) scans the staged changes for
   secrets. pre-commit downloads Go to build it the first time, so the first run
   takes a few minutes.
-- A local `pytest` hook so the suite runs before each commit.
+- A local `pytest` hook runs the test suite before each commit. pre-commit
+  builds the environment for this hook, so you can commit without an active
+  venv (for example, from VS Code). When you change the dependencies in
+  `pyproject.toml`, update `additional_dependencies` for this hook to match.
 - Two hooks pulled from
-  [MrDamienJones/aws-precommit-hooks](https://github.com/MrDamienJones/aws-precommit-hooks):
+  [MrDamienJones/precommit-hooks](https://github.com/MrDamienJones/precommit-hooks):
   - `no-real-aws-account-ids` — blocks committing a real 12-digit AWS account id.
   - `no-push-from-main` — blocks pushing directly from `main` (branch + PR flow).
 

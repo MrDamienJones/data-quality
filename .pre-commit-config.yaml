@@ -32,7 +32,7 @@ repos:
       - id: gitleaks
 
   # Shared hooks (only the two that apply to a pure-Python library)
-  - repo: https://github.com/MrDamienJones/aws-precommit-hooks
+  - repo: https://github.com/MrDamienJones/precommit-hooks
     rev: v1.0.0
     hooks:
       - id: no-real-aws-account-ids
@@ -41,11 +41,18 @@ repos:
   # Run the test suite before each commit
   - repo: local
     hooks:
-      # Uses the active environment's interpreter (your venv, where the
-      # package is installed editable), so the tests can import data_quality.
+      # Runs in an environment that pre-commit builds, so commits work without
+      # an active venv (for example, from VS Code). The tests import
+      # data_quality through pythonpath in pyproject.toml. Keep this list in
+      # step with the dependencies and the dev extra in pyproject.toml.
       - id: pytest
         name: pytest
         entry: python -m pytest -q
-        language: system
+        language: python
+        additional_dependencies:
+          - pytest>=7.0.0
+          - pydantic>=2.0.0
+          - pandas>=2.0.0
+          - pyarrow>=14.0.0
         pass_filenames: false
         always_run: true
