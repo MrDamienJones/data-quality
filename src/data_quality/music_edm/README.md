@@ -218,7 +218,7 @@ handle (for include/exclude); the **code** is what each issue carries and what
 
 | # | id | required fields (auto-skip if absent) | issue code(s) |
 |---|----|----------------------------------------|---------------|
-| 1 | `missing_fields` | at least one of: title, artist, album, initialkey, encodedby, album_artist, album_artist_sort, subtitle, year | `missing_fields` |
+| 1 | `missing_fields` | at least one of: bpm, title, artist, album, initialkey, encodedby, album_artist, album_artist_sort, subtitle, year, track_number, publisher, grouping | `missing_fields` |
 | 2 | `bpm_range` | bpm | `value_out_of_range` |
 | 3 | `track_number_range` | track_number (reports only when bpm is blank) | `value_out_of_range` |
 | 4 | `year_range` | year | `value_out_of_range` |
@@ -262,7 +262,7 @@ runner, and `generate_filename`, takes `standards=`. With no argument, they use
 ```python
 DEFAULT_STANDARDS.bpm_min, DEFAULT_STANDARDS.bpm_max  # 100, 200
 DEFAULT_STANDARDS.year_min  # 1970
-DEFAULT_STANDARDS.required_fields  # the 10 fields missing_fields reports, bpm first
+DEFAULT_STANDARDS.required_fields  # the 13 fields missing_fields reports, bpm first
 DEFAULT_STANDARDS.camelot_keys  # album -> expected initialkey (24 entries)
 DEFAULT_STANDARDS.camelot_notations  # valid album values, from camelot_keys
 DEFAULT_STANDARDS.initialkey_notations  # valid initialkey values, from camelot_keys

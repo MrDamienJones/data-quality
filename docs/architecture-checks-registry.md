@@ -57,7 +57,7 @@ For `missing_fields` and `subtitle_drift`, a field set is a function of the stan
 | 16 | `discogs_missing` | `discogs_id` | `discogs_missing`, `value_out_of_range` |
 | 17 | `whitespace` | at least one text field (every field except `bpm`, `track_number`, `year` and `discogs_id`) | `whitespace` |
 
-The guard fields are the `required_fields` of the standards. The default standards have 10: `bpm`, `title`, `artist`, `album`, `initialkey`, `encodedby`, `album_artist`, `album_artist_sort`, `subtitle` and `year`. Before v0.5.0, `bpm` was not required.
+The guard fields are the `required_fields` of the standards. The default standards have 13: `bpm`, `title`, `artist`, `album`, `initialkey`, `encodedby`, `album_artist`, `album_artist_sort`, `subtitle`, `year`, `track_number`, `publisher` and `grouping`. Before v0.5.0, `bpm` was not required. Before v0.6.0, `track_number`, `publisher` and `grouping` were not required.
 
 An id is a handle for selecting a check. A code is the label on an issue that `CHECK_TYPES` maps to a dashboard category. The codes are the stable contract for consumers. The message text can change. The id and the code differ where several checks emit one code (`bpm_range`, `track_number_range` and `year_range` all emit `value_out_of_range`), and where one check emits two codes:
 
