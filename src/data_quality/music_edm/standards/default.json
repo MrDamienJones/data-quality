@@ -12,7 +12,10 @@
     "album_artist",
     "album_artist_sort",
     "subtitle",
-    "year"
+    "year",
+    "track_number",
+    "publisher",
+    "grouping"
   ],
   "camelot_keys": {
     "01A-Abm": "Abm",

@@ -159,6 +159,9 @@ def test_a_missing_bpm_is_reported_first():
         "album_artist_sort": "A",
         "subtitle": "A - T (Mix) 08A-Am None 2020",
         "year": 2020,
+        "track_number": 130,
+        "publisher": "L",
+        "grouping": "L",
     }
 
     result = validate_metadata(fields, "A-T-Mix")
