@@ -206,7 +206,7 @@ Configured in `.pre-commit-config.yaml`:
 - Two hooks pulled from
   [MrDamienJones/precommit-hooks](https://github.com/MrDamienJones/precommit-hooks):
   - `no-real-aws-account-ids` — blocks committing a real 12-digit AWS account id.
-  - `no-push-from-main` — blocks pushing directly from `main` (branch + PR flow).
+  - `no-push-from-main` — blocks pushing directly to `main` (branch + PR flow).
 
 The three CDK/Terraform-specific hooks in that repo
 (`no-destroy-removal-policy`, `no-committed-iac-state`,

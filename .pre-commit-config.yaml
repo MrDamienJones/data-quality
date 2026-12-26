@@ -33,7 +33,7 @@ repos:
 
   # Shared hooks (only the two that apply to a pure-Python library)
   - repo: https://github.com/MrDamienJones/precommit-hooks
-    rev: v1.0.0
+    rev: v1.1.0
     hooks:
       - id: no-real-aws-account-ids
       - id: no-push-from-main
